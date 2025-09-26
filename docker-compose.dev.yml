@@ -1,0 +1,59 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: auth-postgres-dev
+    environment:
+      POSTGRES_DB: auth_db
+      POSTGRES_USER: auth
+      POSTGRES_PASSWORD: auth
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  auth-service:
+    image: maven:3.9.2-eclipse-temurin-17   # Maven + JDK для live-reload
+    container_name: auth-service-dev
+    working_dir: /app
+    command: mvn spring-boot:run
+    volumes:
+      - ./auth-service:/app          # монтируем исходники
+      - ~/.m2:/root/.m2              # кэш maven
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/auth_db
+      SPRING_DATASOURCE_USERNAME: auth
+      SPRING_DATASOURCE_PASSWORD: auth
+      NOTIFICATION_URL: http://notification-service:8081
+      SPRING_PROFILES_ACTIVE: dev
+    ports:
+      - "8080:8080"
+    depends_on:
+      - postgres
+      - notification-service
+
+  notification-service:
+    image: maven:3.9.2-eclipse-temurin-17
+    container_name: notification-service-dev
+    working_dir: /app
+    command: mvn spring-boot:run
+    volumes:
+      - ./notification-service:/app
+      - ~/.m2:/root/.m2
+    environment:
+      SPRING_MAIL_HOST: mailhog
+      SPRING_MAIL_PORT: 1025
+      SPRING_MAIL_USERNAME: ""
+      SPRING_MAIL_PASSWORD: ""
+      SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH: "false"
+      SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE: "false"
+    ports:
+      - "8081:8081"
+  mailhog:
+    image: mailhog/mailhog
+    container_name: mailhog
+    ports:
+      - "1025:1025"   # SMTP
+      - "8025:8025"   # Web UI
+
+volumes:
+  pgdata:
